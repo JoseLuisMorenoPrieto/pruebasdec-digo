@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero de Riesgos de Integridad - CAR Cundinamarca</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body { background-color: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background-color: #1b5e20; }
+        .navbar-brand { font-weight: bold; color: white; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .kpi-card { background: white; padding: 20px; border-radius: 10px; }
+        .kpi-value { font-size: 2rem; font-weight: bold; }
+        .alert-badge { font-size: 0.8rem; padding: 5px 10px; border-radius: 20px; }
+        .alert-high { background-color: #dc3545; color: white; }
+        .alert-medium { background-color: #fd7e14; color: white; }
+        .alert-low { background-color: #ffc107; color: black; }
+        .table thead { background-color: #1b5e20; color: white; }
+        .filter-section { background: white; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <!-- Barra de navegación -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-fluid">
+            <span class="navbar-brand">🛡️ Tablero de Riesgos de Integridad</span>
+            <span class="text-white">CAR Cundinamarca</span>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        <!-- Filtros -->
+        <div class="filter-section">
+            <div class="row align-items-end">
+                <div class="col-md-3">
+                    <label for="dependencia" class="form-label">Dependencia</label>
+                    <select class="form-select" id="dependencia">
+                        <option value="todas" selected>Todas</option>
+                        <option value="subadmin">Sub. Administrativa y Financiera</option>
+                        <option value="subambiental">Sub. de Evaluación y Control Ambiental</option>
+                        <option value="ofjuridica">Oficina Jurídica</option>
+                        <option value="atencion">Atención al Ciudadano</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="periodo" class="form-label">Periodo</label>
+                    <select class="form-select" id="periodo">
+                        <option selected>Último trimestre</option>
+                        <option>Último semestre</option>
+                        <option>Año actual</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="proceso" class="form-label">Proceso</label>
+                    <select class="form-select" id="proceso">
+                        <option value="todos" selected>Todos</option>
+                        <option value="contratacion">Contratación</option>
+                        <option value="tramites">Trámites ambientales</option>
+                        <option value="pqrsd">PQRSD</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-primary w-100" onclick="actualizarTablero()">Actualizar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="row g-3 mb-4" id="kpiContainer">
+            <!-- Se llenará con JavaScript -->
+        </div>
+
+        <!-- Gráfico y alertas -->
+        <div class="row g-3">
+            <div class="col-md-7">
+                <div class="card p-3">
+                    <h5 class="card-title">Alertas por dependencia (último periodo)</h5>
+                    <canvas id="alertChart" height="200"></canvas>
+                </div>
+            </div>
+            <div class="col-md-5">
+                <div class="card p-3">
+                    <h5 class="card-title">Resumen de severidad</h5>
+                    <div id="severidadResumen"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de alertas recientes -->
+        <div class="card mt-4 p-3">
+            <h5 class="card-title">Alertas recientes</h5>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Dependencia</th>
+                            <th>Proceso</th>
+                            <th>Descripción</th>
+                            <th>Severidad</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alertTableBody">
+                        <!-- Se llena con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer class="text-center text-muted mt-4">
+            <small>Datos simulados para demostración. Conectar a fuentes reales (SECOP, VITAL, PQRSD) para producción.</small>
+        </footer>
+    </div>
+
+    <script>
+        // Datos simulados
+        const datosSimulados = {
+            kpis: {
+                totalAlertas: 27,
+                alertasAltas: 8,
+                alertasMedias: 12,
+                alertasBajas: 7
+            },
+            alertasPorDependencia: {
+                labels: ['Sub. Admin.', 'Sub. Ambiental', 'Oficina Jurídica', 'Atención Ciudadano'],
+                datos: [10, 7, 6, 4]
+            },
+            alertasRecientes: [
+                { fecha: '2025-03-15', dependencia: 'Sub. Administrativa', proceso: 'Contratación', descripcion: 'Proveedor "XYZ SAS" ganó 5 contratos en un mes (concentración 40%)', severidad: 'alta' },
+                { fecha: '2025-03-14', dependencia: 'Sub. Ambiental', proceso: 'Trámites', descripcion: 'Licencia ambiental aprobada en 1 día para proyecto minero', severidad: 'alta' },
+                { fecha: '2025-03-12', dependencia: 'Oficina Jurídica', proceso: 'Contratación', descripcion: 'Contrato con proveedor sancionado por la Procuraduría', severidad: 'alta' },
+                { fecha: '2025-03-10', dependencia: 'Atención Ciudadano', proceso: 'PQRSD', descripcion: '5 quejas contra el mismo funcionario por exigir dinero', severidad: 'media' },
+                { fecha: '2025-03-08', dependencia: 'Sub. Ambiental', proceso: 'Trámites', descripcion: 'Tiempo de evaluación 80% menor al promedio en permiso de vertimientos', severidad: 'media' },
+                { fecha: '2025-03-05', dependencia: 'Sub. Administrativa', proceso: 'Contratación', descripcion: 'Adición presupuestal del 45% en contrato de consultoría', severidad: 'media' },
+                { fecha: '2025-03-01', dependencia: 'Atención Ciudadano', proceso: 'PQRSD', descripcion: 'Petición sin respuesta por 35 días (supera el máximo legal)', severidad: 'baja' }
+            ]
+        };
+
+        // Función para renderizar KPIs
+        function renderKPIs(datos) {
+            const container = document.getElementById('kpiContainer');
+            container.innerHTML = `
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <div class="text-muted">Total alertas</div>
+                        <div class="kpi-value">${datos.kpis.totalAlertas}</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <div class="text-muted">Alertas altas</div>
+                        <div class="kpi-value text-danger">${datos.kpis.alertasAltas}</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <div class="text-muted">Alertas medias</div>
+                        <div class="kpi-value text-warning">${datos.kpis.alertasMedias}</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <div class="text-muted">Alertas bajas</div>
+                        <div class="kpi-value text-info">${datos.kpis.alertasBajas}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Función para renderizar gráfico de barras
+        function renderChart(datos) {
+            const ctx = document.getElementById('alertChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: datos.alertasPorDependencia.labels,
+                    datasets: [{
+                        label: 'Número de alertas',
+                        data: datos.alertasPorDependencia.datos,
+                        backgroundColor: ['#1b5e20', '#2e7d32', '#388e3c', '#4caf50'],
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Cantidad' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Función para renderizar resumen de severidad
+        function renderSeveridad(datos) {
+            const container = document.getElementById('severidadResumen');
+            container.innerHTML = `
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Alta</span>
+                    <span class="badge alert-badge alert-high">${datos.kpis.alertasAltas}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Media</span>
+                    <span class="badge alert-badge alert-medium">${datos.kpis.alertasMedias}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>Baja</span>
+                    <span class="badge alert-badge alert-low">${datos.kpis.alertasBajas}</span>
+                </div>
+            `;
+        }
+
+        // Función para renderizar tabla de alertas
+        function renderTabla(datos) {
+            const tbody = document.getElementById('alertTableBody');
+            tbody.innerHTML = '';
+            datos.alertasRecientes.forEach(alerta => {
+                const row = document.createElement('tr');
+                let badgeClass = '';
+                if (alerta.severidad === 'alta') badgeClass = 'alert-badge alert-high';
+                else if (alerta.severidad === 'media') badgeClass = 'alert-badge alert-medium';
+                else badgeClass = 'alert-badge alert-low';
+
+                row.innerHTML = `
+                    <td>${alerta.fecha}</td>
+                    <td>${alerta.dependencia}</td>
+                    <td>${alerta.proceso}</td>
+                    <td>${alerta.descripcion}</td>
+                    <td><span class="${badgeClass}">${alerta.severidad}</span></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Función principal de actualización (simulada)
+        function actualizarTablero() {
+            // En una implementación real, aquí se harían llamados a APIs con los filtros seleccionados.
+            // Por ahora, usamos los mismos datos simulados.
+            renderKPIs(datosSimulados);
+            renderChart(datosSimulados);
+            renderSeveridad(datosSimulados);
+            renderTabla(datosSimulados);
+        }
+
+        // Inicializar al cargar la página
+        window.onload = actualizarTablero;
+    </script>
+</body>
+</html>
