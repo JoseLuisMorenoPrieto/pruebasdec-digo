@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero de Control - Mejora Continua</title>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: #f4f7fc;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #0b3b5c;
+            border-bottom: 3px solid #2a7faa;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 180px;
+        }
+        .filter-group label {
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #1f4e6f;
+        }
+        .filter-group select {
+            padding: 10px 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            background: white;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .chart-card {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .chart-card h3 {
+            margin-top: 0;
+            color: #0b3b5c;
+        }
+        .chart-wrapper {
+            position: relative;
+            height: 280px;
+        }
+        .details-card {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow-y: auto;
+            max-height: 380px;
+        }
+        .details-card h3 {
+            margin-top: 0;
+            color: #0b3b5c;
+        }
+        .detail-item {
+            border-left: 4px solid #2a7faa;
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            background: #f9fcff;
+            border-radius: 0 6px 6px 0;
+        }
+        .detail-item .area {
+            font-weight: 700;
+            color: #0b3b5c;
+            font-size: 0.95rem;
+        }
+        .detail-item .pc {
+            font-weight: 700;
+            color: #2a7faa;
+        }
+        .detail-item .label {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        .detail-item .text {
+            margin-left: 6px;
+            color: #4a5568;
+        }
+        .detail-item .row {
+            margin: 3px 0;
+        }
+        .fortaleza { border-left-color: #38a169; }
+        .debilidad { border-left-color: #e53e3e; }
+        .mecanismo { border-left-color: #d69e2e; }
+        .no-data {
+            color: #718096;
+            font-style: italic;
+            text-align: center;
+            padding: 30px 0;
+        }
+        .badge {
+            display: inline-block;
+            background: #2a7faa;
+            color: white;
+            border-radius: 20px;
+            padding: 2px 12px;
+            font-size: 0.8rem;
+            margin-left: 8px;
+        }
+        @media (max-width: 900px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        footer {
+            margin-top: 30px;
+            font-size: 0.85rem;
+            color: #718096;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📊 Tablero de Control – Evaluación de Servicios</h1>
+
+    <div class="filters">
+        <div class="filter-group">
+            <label for="tabSelect">Pestaña</label>
+            <select id="tabSelect">
+                <option value="paciente">Paciente trazador</option>
+                <option value="sostenimiento">Sostenimiento de mejora</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="serviceSelect">Servicio</label>
+            <select id="serviceSelect"></select>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="chart-card">
+            <h3>📈 Porcentajes de Cumplimiento (PC)</h3>
+            <div class="chart-wrapper">
+                <canvas id="pcChart"></canvas>
+            </div>
+        </div>
+        <div class="details-card" id="detailsCard">
+            <h3>📋 Detalles del Servicio</h3>
+            <div id="detailsContent">
+                <div class="no-data">Selecciona un servicio para ver los detalles</div>
+            </div>
+        </div>
+    </div>
+    <footer>
+        Datos ficticios para demostración • 10 primeros servicios por pestaña
+    </footer>
+</div>
+
+<script>
+    // --------------------------------------------------------------
+    // DATOS (copiados de los CSVs generados)
+    // --------------------------------------------------------------
+
+    const dataPaciente = [
+        {
+            servicio: "Gestión de Cartera",
+            areas: [
+                { nombre: "Modelo de atención", pc: 78, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Seguridad del Paciente", pc: 45, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Prevención y control de infecciones", pc: 62, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Talento Humano", pc: 34, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Equipos Biomédicos", pc: 56, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 89, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Gestión Contable",
+            areas: [
+                { nombre: "Modelo de atención", pc: 22, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Seguridad del Paciente", pc: 81, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Prevención y control de infecciones", pc: 48, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Talento Humano", pc: 73, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Equipos Biomédicos", pc: 34, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 67, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Hospitalización",
+            areas: [
+                { nombre: "Modelo de atención", pc: 95, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Seguridad del Paciente", pc: 12, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Prevención y control de infecciones", pc: 59, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Talento Humano", pc: 87, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Equipos Biomédicos", pc: 23, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 78, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Urgencias",
+            areas: [
+                { nombre: "Modelo de atención", pc: 40, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Seguridad del Paciente", pc: 66, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Prevención y control de infecciones", pc: 31, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Talento Humano", pc: 55, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Equipos Biomédicos", pc: 72, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 45, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Hemato-oncologia",
+            areas: [
+                { nombre: "Modelo de atención", pc: 84, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Seguridad del Paciente", pc: 28, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Prevención y control de infecciones", pc: 76, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Talento Humano", pc: 42, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Equipos Biomédicos", pc: 61, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 34, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Laboratorio Clínico",
+            areas: [
+                { nombre: "Modelo de atención", pc: 53, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Seguridad del Paciente", pc: 89, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Prevención y control de infecciones", pc: 34, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Talento Humano", pc: 68, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Equipos Biomédicos", pc: 45, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 77, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Vigilancia epidemiológica",
+            areas: [
+                { nombre: "Modelo de atención", pc: 67, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Seguridad del Paciente", pc: 41, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Prevención y control de infecciones", pc: 83, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Talento Humano", pc: 19, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Equipos Biomédicos", pc: 77, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 23, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Atención Quirúrgica",
+            areas: [
+                { nombre: "Modelo de atención", pc: 29, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Seguridad del Paciente", pc: 74, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Prevención y control de infecciones", pc: 55, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Talento Humano", pc: 90, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Equipos Biomédicos", pc: 34, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 89, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Urgencias adulto",
+            areas: [
+                { nombre: "Modelo de atención", pc: 86, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Seguridad del Paciente", pc: 17, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Prevención y control de infecciones", pc: 64, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Talento Humano", pc: 48, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Equipos Biomédicos", pc: 56, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 12, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        },
+        {
+            servicio: "Urgencias pediatría",
+            areas: [
+                { nombre: "Modelo de atención", pc: 61, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Seguridad del Paciente", pc: 82, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Prevención y control de infecciones", pc: 23, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Talento Humano", pc: 71, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Equipos Biomédicos", pc: 67, fortaleza: "", debilidad: "", mecanismo: "" },
+                { nombre: "Infraestructura", pc: 45, fortaleza: "", debilidad: "", mecanismo: "" }
+            ]
+        }
+    ];
+
+    const dataSostenimiento = [
+        {
+            servicio: "Gestión de Cartera",
+            areas: [
+                { nombre: "Total", pc: 72, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Enfoque", pc: 44, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Implementación", pc: 68, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Resultado", pc: 31, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" }
+            ]
+        },
+        {
+            servicio: "Gestión Contable",
+            areas: [
+                { nombre: "Total", pc: 38, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Enfoque", pc: 85, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Implementación", pc: 52, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Resultado", pc: 76, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" }
+            ]
+        },
+        {
+            servicio: "Hospitalización",
+            areas: [
+                { nombre: "Total", pc: 91, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Enfoque", pc: 23, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Implementación", pc: 67, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Resultado", pc: 44, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" }
+            ]
+        },
+        {
+            servicio: "Urgencias",
+            areas: [
+                { nombre: "Total", pc: 47, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Enfoque", pc: 79, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Implementación", pc: 34, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Resultado", pc: 88, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" }
+            ]
+        },
+        {
+            servicio: "Hemato-oncologia",
+            areas: [
+                { nombre: "Total", pc: 63, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Enfoque", pc: 57, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Implementación", pc: 81, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Resultado", pc: 26, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" }
+            ]
+        },
+        {
+            servicio: "Laboratorio Clínico",
+            areas: [
+                { nombre: "Total", pc: 54, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Enfoque", pc: 92, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Implementación", pc: 18, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Resultado", pc: 65, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" }
+            ]
+        },
+        {
+            servicio: "Vigilancia epidemiológica",
+            areas: [
+                { nombre: "Total", pc: 75, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Enfoque", pc: 33, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Implementación", pc: 69, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Resultado", pc: 41, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" }
+            ]
+        },
+        {
+            servicio: "Atención Quirúrgica",
+            areas: [
+                { nombre: "Total", pc: 29, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Enfoque", pc: 83, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Implementación", pc: 56, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Resultado", pc: 74, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" }
+            ]
+        },
+        {
+            servicio: "Urgencias adulto",
+            areas: [
+                { nombre: "Total", pc: 68, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Enfoque", pc: 46, fortaleza: "Nivel aceptable, se pueden potenciar aspectos", debilidad: "Debilidades notables que afectan el servicio", mecanismo: "Revisar procesos y establecer acciones correctivas" },
+                { nombre: "Implementación", pc: 93, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Resultado", pc: 12, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" }
+            ]
+        },
+        {
+            servicio: "Urgencias pediatría",
+            areas: [
+                { nombre: "Total", pc: 84, fortaleza: "Excelente desempeño y recursos suficientes", debilidad: "Debilidades menores, casi imperceptibles", mecanismo: "Mantener y estandarizar buenas prácticas" },
+                { nombre: "Enfoque", pc: 19, fortaleza: "Fortaleza baja, requiere intervención prioritaria", debilidad: "Debilidades críticas, necesita reestructuración", mecanismo: "Reingeniería del proceso y capacitación intensiva" },
+                { nombre: "Implementación", pc: 62, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" },
+                { nombre: "Resultado", pc: 77, fortaleza: "Buen nivel, con algunos puntos destacables", debilidad: "Algunas áreas de mejora identificadas", mecanismo: "Implementar plan de mejora continua" }
+            ]
+        }
+    ];
+
+    // --------------------------------------------------------------
+    // LÓGICA DEL TABLERO
+    // --------------------------------------------------------------
+
+    const tabSelect = document.getElementById('tabSelect');
+    const serviceSelect = document.getElementById('serviceSelect');
+    const ctx = document.getElementById('pcChart').getContext('2d');
+
+    let currentChart = null;
+
+    // Obtener datos según pestaña
+    function getCurrentData() {
+        return tabSelect.value === 'paciente' ? dataPaciente : dataSostenimiento;
+    }
+
+    // Poblar select de servicios
+    function populateServices() {
+        const data = getCurrentData();
+        const currentService = serviceSelect.value;
+        serviceSelect.innerHTML = '';
+        data.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item.servicio;
+            option.textContent = item.servicio;
+            serviceSelect.appendChild(option);
+        });
+        if (currentService && data.some(d => d.servicio === currentService)) {
+            serviceSelect.value = currentService;
+        } else {
+            serviceSelect.value = data.length > 0 ? data[0].servicio : '';
+        }
+    }
+
+    // Actualizar gráfico y detalles
+    function updateDashboard() {
+        const data = getCurrentData();
+        const serviceName = serviceSelect.value;
+        const serviceData = data.find(d => d.servicio === serviceName);
+        if (!serviceData) {
+            // No hay datos, limpiar
+            if (currentChart) { currentChart.destroy(); currentChart = null; }
+            document.getElementById('detailsContent').innerHTML = '<div class="no-data">No hay información para este servicio</div>';
+            return;
+        }
+
+        // Preparar datos para gráfico
+        const labels = serviceData.areas.map(a => a.nombre);
+        const pcs = serviceData.areas.map(a => a.pc);
+        const colores = pcs.map(v => v >= 80 ? '#38a169' : (v >= 50 ? '#d69e2e' : '#e53e3e'));
+
+        // Crear o actualizar gráfico
+        if (currentChart) {
+            currentChart.destroy();
+        }
+        currentChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Porcentaje de Cumplimiento (%)',
+                    data: pcs,
+                    backgroundColor: colores,
+                    borderRadius: 4,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            afterLabel: function(context) {
+                                const area = serviceData.areas[context.dataIndex];
+                                let extra = [];
+                                if (area.fortaleza) extra.push('Fortaleza: ' + area.fortaleza);
+                                if (area.debilidad) extra.push('Debilidad: ' + area.debilidad);
+                                if (area.mecanismo) extra.push('Mecanismo: ' + area.mecanismo);
+                                return extra;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100,
+                        ticks: { callback: v => v + '%' }
+                    }
+                }
+            }
+        });
+
+        // Generar detalles
+        let html = '';
+        serviceData.areas.forEach(area => {
+            const hasDetails = area.fortaleza || area.debilidad || area.mecanismo;
+            if (!hasDetails) {
+                html += `
+                    <div class="detail-item">
+                        <div class="area">${area.nombre} <span class="badge">${area.pc}%</span></div>
+                        <div class="row"><em>Sin información de fortalezas/debilidades</em></div>
+                    </div>
+                `;
+                return;
+            }
+            html += `
+                <div class="detail-item">
+                    <div class="area">${area.nombre} <span class="badge">${area.pc}%</span></div>
+                    ${area.fortaleza ? `<div class="row fortaleza"><span class="label">✅ Fortaleza:</span><span class="text">${area.fortaleza}</span></div>` : ''}
+                    ${area.debilidad ? `<div class="row debilidad"><span class="label">⚠️ Debilidad:</span><span class="text">${area.debilidad}</span></div>` : ''}
+                    ${area.mecanismo ? `<div class="row mecanismo"><span class="label">🔄 Mecanismo de abordaje:</span><span class="text">${area.mecanismo}</span></div>` : ''}
+                </div>
+            `;
+        });
+        document.getElementById('detailsContent').innerHTML = html;
+    }
+
+    // Eventos
+    tabSelect.addEventListener('change', () => {
+        populateServices();
+        updateDashboard();
+    });
+    serviceSelect.addEventListener('change', updateDashboard);
+
+    // Inicializar
+    populateServices();
+    updateDashboard();
+</script>
+</body>
+</html>
